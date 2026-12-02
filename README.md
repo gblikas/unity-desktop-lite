@@ -8,11 +8,11 @@ This tool facilitates a devcontainer/[codespace](https://github.com/features/cod
 
 
 ## Installation 
-> Please note, CI rebuilds the prebuilt image from this repository (Ubuntu 22.04, Unity 2022.3.11f1); the December 2023 build is kept as the tag `2023-12`. License activation, the Dockerfile and CI were reworked in November 2026. See the [October 2026 assessment](./docs/assessment-2026-10.md) and the [roadmap](./docs/roadmap.md).
+> Please note, CI builds the prebuilt image from this repository (Ubuntu 22.04, Unity 2022.3.11f1).
 >
 > **Known issues**
-> - The prebuilt image is a private package, so only the repository owner can pull it ([#3](https://github.com/gblikas/unity-desktop-lite/issues/3)). The roadmap recommends keeping it private, because Unity's terms give no right to redistribute the Editor, so build the image yourself (step 4).
-> - License activation at start-up has not yet been tested with a real Unity seat or inside a real codespace. If it fails for you, please open an issue (leave account details out of any log you attach).
+> - The prebuilt image is a private package, so only the repository owner can pull it ([#3](https://github.com/gblikas/unity-desktop-lite/issues/3)). Unity's terms give no right to redistribute the Editor, so build the image yourself (step 4).
+> - License activation at start-up has not been tested with a real Unity seat or inside a real codespace. If it fails for you, please open an issue (leave account details out of any log you attach).
 > - Deleting a codespace does not return its Unity license activation. Run `unity-license return` first, or remove old activations at [id.unity.com](https://id.unity.com) (My Account > My Seats).
 > - Codespaces has no GPU, so the Editor renders in software. Unity does not officially support running the Editor in a container.
 
@@ -81,14 +81,14 @@ Unity license activation fails; Unity personal account.
 
 Launching the codespace takes a long time. 
 - With a prebuilt image it can take up to 10 minutes for the codespace to be ready - provisioning a better machine will help with this. If you build the image yourself (step 4), every new codespace also downloads and installs Unity. That build took about 16 minutes in this repository's CI, and its log shows nothing for several minutes while Unity installs.
-- [Github Codespace Prebuilds](https://docs.github.com/en/codespaces/prebuilding-your-codespaces) (more info [here](https://containers.dev/guide/prebuild)) move that wait out of codespace creation. A prebuild contains the Unity Editor, though, and is given to everyone who creates a codespace from the repository. So don't enable prebuilds on a public repository, and a fork of this one is always public: Unity's terms give no right to redistribute the Editor (see the [roadmap](./docs/roadmap.md#decisions-for-the-owner)).
+- [Github Codespace Prebuilds](https://docs.github.com/en/codespaces/prebuilding-your-codespaces) (more info [here](https://containers.dev/guide/prebuild)) move that wait out of codespace creation. A prebuild contains the Unity Editor, though, and is given to everyone who creates a codespace from the repository. So don't enable prebuilds on a public repository, and a fork of this one is always public: Unity's terms give no right to redistribute the Editor.
 - License activation happens when the codespace starts, so it is not part of a prebuild. Never put Unity credentials in repository or organization Codespaces secrets: everyone who creates a codespace from the repository can read those.
 
 What does `unity-desktop-lite` do with my `UNITY_USERNAME` and `UNITY_PASSWORD`?
 - When the codespace starts, `unity-license` reads them from the codespace's environment (where Codespaces puts your secrets) and passes them to the Unity command line to activate the license; `unity-license return` uses them to return it. They are not written to the image, the build log or the repository. If an activation or a return fails, Unity's own log is kept in `~/.cache/unity-license/`, readable only by you. Delete it when done: it can contain your Unity ID and most of your serial key. After a success it is removed.
 
 Does `unity-desktop-lite` work with Unity Personal accounts? 
-- Not yet. Unity documents Unity Hub as the only way to activate a Personal license, so this setup currently requires Unity Pro, Enterprise or Industry.
+- No. Unity documents Unity Hub as the only way to activate a Personal license, so this setup requires Unity Pro, Enterprise or Industry.
 
 I share a repo with multiple developers. What does this mean for my Unity License and ToS? 
 - This project installs Unity into a prebuilt container image. Your `UNITY_USERNAME` and `UNITY_PASSWORD` are used to activate a license per-codespace, under your account. This implies that _you_ must adhere to Unity's license policies: for example, a seat is for one person, on up to two machines, with one Editor running at a time, so don't share your desktop or credentials with people who don't have their own seat. You are responsible for complying with Unity's terms; nothing here is legal advice. It is distributed with no guarantees. 
