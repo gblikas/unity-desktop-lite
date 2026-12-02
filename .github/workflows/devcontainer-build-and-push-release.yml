@@ -24,11 +24,7 @@ on:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
-    # A build takes about 18 minutes. A run that hangs must not hold the group below for hours.
     timeout-minutes: 60
-    # Runs that write to the registry (pushes to main, and manual re-tags) run one at a time, and
-    # a run that is in progress always finishes first. So a rollback cannot be overwritten by a
-    # publish that was already running. Every other run only builds and gets a group of its own.
     concurrency:
       group: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && (inputs.retag_from != '' || inputs.retag_to != ''))) && format('registry-{0}', matrix.directory) || format('{0}-{1}', github.run_id, matrix.directory) }}
       cancel-in-progress: false
@@ -61,7 +57,6 @@ jobs:
           RETAG_FROM: ${{ inputs.retag_from }}
           RETAG_TO: ${{ inputs.retag_to }}
         run: |
-          # Keeps a rollback point (latest -> 2026-11) or rolls back (2023-12 -> latest) without rebuilding.
           fail() {
             echo "::error::$*"
             exit 1
@@ -74,7 +69,6 @@ jobs:
           [[ "${RETAG_FROM}" =~ ^([A-Za-z0-9_][A-Za-z0-9_.-]{0,127}|sha256:[0-9a-f]{64})$ ]] || fail "retag_from must be a tag name or a sha256: digest, not '${RETAG_FROM}'."
           [[ "${RETAG_TO}" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]] || fail "retag_to must be a tag name, not '${RETAG_TO}'."
           [ "${RETAG_FROM}" != "${RETAG_TO}" ] || fail "retag_from and retag_to are both '${RETAG_TO}', so there is nothing to copy. To roll back, retag_from is the rollback point and retag_to is latest."
-          # retag_from may also be a digest (sha256:...), as printed by earlier runs of this step.
           case "${RETAG_FROM}" in
             sha256:*) source="${IMAGE}@${RETAG_FROM}" ;;
             *) source="${IMAGE}:${RETAG_FROM}" ;;
@@ -96,7 +90,6 @@ jobs:
             echo "${target} is already that image; nothing to do."
             exit 0
           fi
-          # Only latest may move: a rollback point that moved would no longer be one.
           [ -z "${previous}" ] || [ "${RETAG_TO}" = "latest" ] || fail "${target} already exists and is a different image. Choose a tag name that is not in use."
 
           docker buildx imagetools create --prefer-index=false --tag "${target}" "${source}"
@@ -118,7 +111,6 @@ jobs:
       - name: free disk space
         if: steps.check_diff_changes.outputs.changed == 'true'
         run: |
-          # The Unity layer is about 8.5 GB uncompressed and needs roughly twice that to build and export.
           df -h /
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           docker image prune --all --force
