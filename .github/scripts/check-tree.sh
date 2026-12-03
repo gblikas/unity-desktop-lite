@@ -7,6 +7,7 @@ allowed_comments=()
 vendored_path='unity-2022/2022.3.11f1/.devcontainer/install.sh'
 vendored_sha256='a234e2e2b83d8d32c884a89594b5d87d3c18e22c9026a7044d3906c07da6a38d'
 max_lines=400
+no_rule='there is no rule for this kind of file, add one to .github/scripts/check-tree.sh'
 newline=$'\n'
 
 checked=0
@@ -99,14 +100,15 @@ for path in "${paths[@]}"; do
         *.md) kind=document ;;
         *.sh | Dockerfile | *.yml | *.yaml | .gitignore | .gitattributes | .dockerignore | .editorconfig) kind=hash ;;
         *.json) kind=json ;;
+        *.gif | *.png | *.jpg | *.jpeg) kind=image ;;
         *) kind=other ;;
     esac
     if ! is_text "${path}"; then
-        if [ "${kind}" = other ]; then
-            binary=$((binary + 1))
-        else
-            violation "${path}: is not a text file, so its lines cannot be checked"
-        fi
+        case "${kind}" in
+            image) binary=$((binary + 1)) ;;
+            other) violation "${path}: ${no_rule}" ;;
+            *) violation "${path}: is not a text file, so its lines cannot be checked" ;;
+        esac
         continue
     fi
     checked=$((checked + 1))
@@ -122,8 +124,8 @@ for path in "${paths[@]}"; do
         json)
             check_comments "${path}" '^[[:space:]]*(//|/\*)'
             ;;
-        other)
-            violation "${path}: there is no comment rule for this kind of file, add one to .github/scripts/check-tree.sh"
+        image | other)
+            violation "${path}: ${no_rule}"
             ;;
     esac
     check_length "${path}"

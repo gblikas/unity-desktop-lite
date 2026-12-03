@@ -45,6 +45,24 @@ yes_() {
     fi
 }
 
+line() {
+    if grep -q -F -x -e "$2" <<< "${OUT}"; then
+        ok "$1"
+    else
+        bad "$1 (expected the line: $2)"
+    fi
+}
+
+lines() {
+    local seen
+    seen=$(printf '%s' "${OUT}" | grep -c '')
+    if [ "${seen}" -eq "$2" ]; then
+        ok "$1"
+    else
+        bad "$1 (expected $2 lines of output, saw ${seen})"
+    fi
+}
+
 finish() {
     echo
     echo "passed: ${pass}, failed: ${fail}"

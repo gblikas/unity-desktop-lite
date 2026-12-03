@@ -5,7 +5,7 @@ subject=$(readlink -f "${1:-${here}/../scripts/check-tree.sh}")
 vendored=unity-2022/2022.3.11f1/.devcontainer/install.sh
 pristine=${here}/../../${vendored}
 document='documents live in README files, issues and pull requests, not in the tree'
-no_rule='there is no comment rule for this kind of file, add one to .github/scripts/check-tree.sh'
+no_rule='there is no rule for this kind of file, add one to .github/scripts/check-tree.sh'
 not_text='is not a text file, so its lines cannot be checked'
 . "${here}/lib.sh"
 
@@ -53,24 +53,6 @@ only() {
     new
     put "$@"
     check
-}
-
-line() {
-    if grep -q -F -x -e "$2" <<< "${OUT}"; then
-        ok "$1"
-    else
-        bad "$1 (expected the line: $2)"
-    fi
-}
-
-lines() {
-    local seen
-    seen=$(printf '%s' "${OUT}" | grep -c '')
-    if [ "${seen}" -eq "$2" ]; then
-        ok "$1"
-    else
-        bad "$1 (expected $2 lines of output, saw ${seen})"
-    fi
 }
 
 echo "1. a clean tree"
@@ -159,7 +141,7 @@ line "CLAUDE.md is the only document allowed in .claude" ".claude/notes.md: ${do
 line "a .github directory below the top does not count either" "sub/.github/ISSUE_TEMPLATE/form.md: ${document}"
 lines "README.md in any directory, .claude/CLAUDE.md and an issue template are not reported" 10
 
-echo "5. kinds of file without a comment rule, and files that are not text"
+echo "5. kinds of file without a rule, and files that are not text"
 new
 put notes.txt 'Text.'
 put tool.py 'print(1)'
@@ -168,17 +150,21 @@ put sub/LICENSE 'Terms.'
 put LICENSE.txt 'Terms.'
 put photo.png 'Text.'
 : > "${R}/.gitkeep"
-git -C "${R}" add .gitkeep
+printf '%%PDF-1.7\n\0\n' > "${R}/design.pdf"
+printf 'Text.\n\0\n' > "${R}/hidden.txt"
+git -C "${R}" add .gitkeep design.pdf hidden.txt
 check
 rc "unknown kinds fail" 1
-line "notes.txt has no comment rule" "notes.txt: ${no_rule}"
-line "tool.py has no comment rule" "tool.py: ${no_rule}"
-line "Makefile has no comment rule" "Makefile: ${no_rule}"
+line "notes.txt has no rule" "notes.txt: ${no_rule}"
+line "tool.py has no rule" "tool.py: ${no_rule}"
+line "Makefile has no rule" "Makefile: ${no_rule}"
+line "a binary file that is not an image has no rule either" "design.pdf: ${no_rule}"
+line "a NUL byte does not hide a text file of a kind without a rule" "hidden.txt: ${no_rule}"
 line "only the LICENSE at the top is exempt" "sub/LICENSE: ${no_rule}"
 line "a name that only starts with LICENSE is not exempt" "LICENSE.txt: ${no_rule}"
 line "a text file is text although it is called .png" "photo.png: ${no_rule}"
 line "an empty file is a text file and needs a rule too" ".gitkeep: ${no_rule}"
-lines "each is reported once" 7
+lines "each is reported once" 9
 new
 mkdir "${R}/docs"
 for path in blob.sh blob.yml blob.json Dockerfile .gitignore README.md docs/notes.md pixel.gif; do
@@ -190,7 +176,7 @@ rc "a NUL byte does not take a file out of the check when its name has a rule" 1
 for path in blob.sh blob.yml blob.json Dockerfile .gitignore README.md docs/notes.md; do
     line "${path}: a file that is not text fails" "${path}: ${not_text}"
 done
-lines "each is one violation, and a binary file of a kind without a rule is skipped" 7
+lines "each is one violation, and an image is skipped" 7
 new
 fill late.sh 200000
 printf '\0\n# note\n' >> "${R}/late.sh"
@@ -221,7 +207,7 @@ line "a last line without a line break counts, as awk counts it" "tail.sh: 401 l
 new
 fill big.txt 401
 check
-line "the limit holds for a kind of file without a comment rule too" "big.txt: 401 lines, the limit is 400"
+line "the limit holds for a kind of file without a rule too" "big.txt: 401 lines, the limit is 400"
 
 echo "7. the vendored install script"
 new
