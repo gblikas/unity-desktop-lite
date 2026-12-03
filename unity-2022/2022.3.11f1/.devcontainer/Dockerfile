@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/devcontainers/base:ubuntu
+FROM mcr.microsoft.com/devcontainers/base:3-jammy
 
 ENV UNITY_VERSION="2022.3.11f1"
 ENV UNITY_DOWNLOAD_HASH="d00248457e15"

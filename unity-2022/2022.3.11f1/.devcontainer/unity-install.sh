@@ -24,3 +24,5 @@ chmod +x ${UNITY_SETUP_TMP}
 mkdir -p ${UNITY_INSTALL_DIR}
 yes | ${UNITY_SETUP_TMP} --unattended --install-location=${UNITY_INSTALL_DIR} --components=Unity,Android
 chmod -R a+rx ${UNITY_INSTALL_DIR}/Editor/Unity
+
+rm -rf "${UNITY_SETUP_TMP}" "${HOME}/.local/share/Trash"
