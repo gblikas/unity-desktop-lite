@@ -68,10 +68,11 @@ put .claude/CLAUDE.md '# Rules'
 put .github/ISSUE_TEMPLATE/bug_report.md '# Bug'
 put LICENSE '# every line of this LICENSE' '# starts like a comment'
 printf 'GIF89a\0\1\2' > "${R}/pixel.gif"
-git -C "${R}" add pixel.gif
+: > "${R}/empty.sh"
+git -C "${R}" add pixel.gif empty.sh
 check
-rc "a tree of clean files, documents in their places, a LICENSE full of # lines and a binary file passes" 0
-line "the summary counts the files checked, the exempt ones and the binary ones" "check-tree: no violations (files checked: 9, exempt: 1, binary: 1)"
+rc "a tree of clean files, an empty file, documents in their places, a LICENSE full of # lines and a binary file passes" 0
+line "the summary counts the files checked, the exempt ones and the binary ones" "check-tree: no violations (files checked: 10, exempt: 1, binary: 1)"
 lines "the summary is the only output" 1
 
 echo "2. comment lines that start with #"
@@ -163,7 +164,7 @@ line "a NUL byte does not hide a text file of a kind without a rule" "hidden.txt
 line "only the LICENSE at the top is exempt" "sub/LICENSE: ${no_rule}"
 line "a name that only starts with LICENSE is not exempt" "LICENSE.txt: ${no_rule}"
 line "a text file is text although it is called .png" "photo.png: ${no_rule}"
-line "an empty file is a text file and needs a rule too" ".gitkeep: ${no_rule}"
+line "an empty file needs a rule too" ".gitkeep: ${no_rule}"
 lines "each is reported once" 9
 new
 mkdir "${R}/docs"
