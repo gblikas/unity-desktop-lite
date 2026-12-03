@@ -4,9 +4,6 @@ ENV UNITY_VERSION="2022.3.11f1"
 ENV UNITY_DOWNLOAD_HASH="d00248457e15"
 ENV UNITY_INSTALL_DIR=/opt/unity
 
-##################################################################
-# install noVNC, as per https://github.com/devcontainers/features/blob/main/src/desktop-lite/install.sh
-##################################################################
 COPY install.sh /tmp/install.sh
 RUN chmod +x /tmp/install.sh 
 RUN /tmp/install.sh
@@ -15,9 +12,6 @@ COPY unity-install.sh /tmp/unity-install.sh
 RUN chmod +x /tmp/unity-install.sh
 RUN /tmp/unity-install.sh
 
-##################################################################
-# terminal settings and prefs
-##################################################################
 COPY terminal-settings.sh /tmp/terminal-settings.sh
 RUN chmod +x /tmp/terminal-settings.sh
 RUN /tmp/terminal-settings.sh

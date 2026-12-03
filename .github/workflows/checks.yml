@@ -1,0 +1,72 @@
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches:
+      - "main"
+
+permissions:
+  contents: read
+
+jobs:
+  tree:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: tree rules
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: bash .github/scripts/check-tree.sh ${BASE_REF:+"origin/${BASE_REF}"}
+      - name: tests of the tree rules
+        run: bash .github/tests/check-tree.sh
+
+  unity-license:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+      - name: tests of the license helper
+        run: bash .github/tests/unity-license.sh
+
+  retag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      registry:
+        image: registry:2
+        ports:
+          - 5000:5000
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+      - name: tests of the re-tag script
+        run: bash .github/tests/retag.sh
+
+  checks:
+    if: always()
+    needs: [tree, unity-license, retag]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: every check passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: ${RESULTS}"
+          if [ -z "${RESULTS}" ]; then
+            echo "::error::no results to judge"
+            exit 1
+          fi
+          for result in ${RESULTS}; do
+            if [ "${result}" != "success" ]; then
+              echo "::error::not every check succeeded: ${RESULTS}"
+              exit 1
+            fi
+          done
