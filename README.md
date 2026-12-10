@@ -24,7 +24,7 @@ This tool facilitates a devcontainer/[codespace](https://github.com/features/cod
    - `VNC_PASSWORD` (optional, defaults to `vscode` - see [.devcontainer](./.devcontainer/devcontainer.json))
 
    The license is activated when the codespace starts, so these values are never part of the image or its build log.
-3. Delete the `.github` folder. Keep the `unity-*` folders: they are what builds the image in step 4.
+3. Delete the `.github` folder: it holds this repository's CI, tests and issue templates, and your project needs none of them. Keep the `unity-*` folders: they are what builds the image in step 4.
 4. Select your version of Unity from the [Github Container Registry for the repo](https://github.com/gblikas?tab=packages&repo_name=unity-desktop-lite), and set the `image` property in `.devcontainer/devcontainer.json` to that URI.
 
    To build the image yourself instead, replace the `image` property with the following. Unity is then installed while the codespace is created, which takes a while.
@@ -96,3 +96,5 @@ I share a repo with multiple developers. What does this mean for my Unity Licens
 ## Contributing 
 
 Contributions are welcome and greatly appreciated. To contribute, please submit a pull request with your changes for review. For areas requiring immediate attention, refer to our [issues page](https://github.com/gblikas/unity-desktop-lite/issues).
+
+Every pull request into `main` runs the tests in `.github/tests`, and rebuilds the image when its folder changed.

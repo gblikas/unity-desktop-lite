@@ -1,0 +1,57 @@
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches:
+      - "main"
+
+permissions:
+  contents: read
+
+jobs:
+  unity-license:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+      - name: tests of the license helper, in the image that the Dockerfile starts from
+        run: docker run --rm --user vscode --volume "${PWD}:/repo:ro" --workdir /repo mcr.microsoft.com/devcontainers/base:3-jammy bash .github/tests/unity-license.sh
+
+  retag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      registry:
+        image: registry:2
+        ports:
+          - 5000:5000
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+      - name: tests of the re-tag script
+        run: bash .github/tests/retag.sh
+
+  checks:
+    if: always()
+    needs: [unity-license, retag]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: every check passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: ${RESULTS}"
+          if [ -z "${RESULTS}" ]; then
+            echo "::error::no results to judge"
+            exit 1
+          fi
+          for result in ${RESULTS}; do
+            if [ "${result}" != "success" ]; then
+              echo "::error::not every check succeeded: ${RESULTS}"
+              exit 1
+            fi
+          done
