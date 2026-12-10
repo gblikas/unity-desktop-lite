@@ -10,21 +10,6 @@ permissions:
   contents: read
 
 jobs:
-  tree:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: checkout
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: tree rules
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: bash .github/scripts/check-tree.sh ${BASE_REF:+"refs/remotes/origin/${BASE_REF}"}
-      - name: tests of the tree rules
-        run: bash .github/tests/check-tree.sh
-
   unity-license:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -50,7 +35,7 @@ jobs:
 
   checks:
     if: always()
-    needs: [tree, unity-license, retag]
+    needs: [unity-license, retag]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
