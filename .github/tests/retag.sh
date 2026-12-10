@@ -14,8 +14,9 @@ chmod +x "${T}/stub/docker"
 printf 'FROM scratch\nCOPY marker /marker\n' > "${T}/image/Dockerfile"
 
 registry_answers() {
-    local deadline=$((SECONDS + 30))
-    until OUT="$(curl -fsS -o /dev/null --noproxy 'localhost,127.0.0.1,::1' --max-time 5 "http://${REGISTRY}/v2/" 2>&1)"; do
+    local deadline=$((SECONDS + 30)) direct_hosts="${no_proxy:-${NO_PROXY:-}}"
+    [ "${direct_hosts}" = '*' ] || direct_hosts="localhost,127.0.0.1,::1${direct_hosts:+,${direct_hosts}}"
+    until OUT="$(curl -fsS -o /dev/null --noproxy "${direct_hosts}" --max-time 5 "http://${REGISTRY}/v2/" 2>&1)"; do
         RC=$?
         [ "${SECONDS}" -lt "${deadline}" ] || return 1
         sleep 1
@@ -117,6 +118,17 @@ else
     finish
     exit 1
 fi
+
+curl() { printf '%s\n' "$@"; }
+no_proxy='' NO_PROXY='' registry_answers
+line "with no exclusions in the environment, the probe gives curl the loopback names to ask without a proxy" 'localhost,127.0.0.1,::1'
+no_proxy=a.example NO_PROXY=b.example registry_answers
+line "with a list in no_proxy, the probe adds it after the loopback names, because --noproxy replaces the lists of the environment" 'localhost,127.0.0.1,::1,a.example'
+no_proxy='' NO_PROXY=b.example registry_answers
+line "with no_proxy empty, the probe adds the list in NO_PROXY, as curl itself would choose" 'localhost,127.0.0.1,::1,b.example'
+no_proxy='*' NO_PROXY='' registry_answers
+line "with a lone * in no_proxy, the probe gives curl the * without the loopback names: curl takes * for every host only when it is the whole list" '*'
+unset -f curl
 
 publish old-image
 OLD="$(dig latest)"
