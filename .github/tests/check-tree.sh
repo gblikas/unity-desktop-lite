@@ -4,56 +4,12 @@ here=$(dirname "${self}")
 subject=$(readlink -f "${1:-${here}/../scripts/check-tree.sh}")
 vendored=unity-2022/2022.3.11f1/.devcontainer/install.sh
 pristine=${here}/../../${vendored}
-document='documents live in README files, issues and pull requests, not in the tree'
+document='documents live in files named README.md, in issues and in pull requests, not in the tree'
 no_rule='there is no rule for this kind of file, add one to .github/scripts/check-tree.sh'
 not_text='is not a text file, so its lines cannot be checked'
+not_regular='is a symbolic link, a submodule or a directory where a file is tracked, and the rules are checked in regular files only'
 . "${here}/lib.sh"
-
-mapfile -t repo_env < <(git rev-parse --local-env-vars)
-unset GITHUB_ACTIONS "${repo_env[@]}"
-export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
-work=$(mktemp -d) || exit 1
-trap 'rm -rf "${work}"' EXIT
-export GIT_CEILING_DIRECTORIES=${work}
-export TMPDIR=${work}/tmp
-mkdir "${TMPDIR}"
-
-new() {
-    R=$(mktemp -d "${work}/repo.XXXXXX") || exit 1
-    git -C "${R}" init -q -b main
-    git -C "${R}" config user.name tester
-    git -C "${R}" config user.email tester@example.com
-}
-
-put() {
-    mkdir -p "$(dirname "${R}/$1")"
-    printf '%s\n' "${@:2}" > "${R}/$1"
-    git -C "${R}" add -- "$1"
-}
-
-fill() {
-    seq "$2" > "${R}/$1"
-    git -C "${R}" add -- "$1"
-}
-
-commit() {
-    git -C "${R}" commit -q -m "$1"
-}
-
-run() {
-    OUT=$(cd "${R}" && "$@" 2>&1 < /dev/null)
-    RC=$?
-}
-
-check() {
-    run bash "${subject}" "$@"
-}
-
-only() {
-    new
-    put "$@"
-    check
-}
+. "${here}/check-tree-lib.sh"
 
 echo "1. a clean tree"
 new
@@ -67,33 +23,38 @@ put sub/README.md '# Sub'
 put .claude/CLAUDE.md '# Rules'
 put .github/ISSUE_TEMPLATE/bug_report.md '# Bug'
 put LICENSE '# every line of this LICENSE' '# starts like a comment'
-printf 'GIF89a\0\1\2' > "${R}/pixel.gif"
+printf 'GIF89a\0\1\2' | tee "${R}/pixel.gif" "${R}/pixel.png" "${R}/pixel.jpg" > "${R}/pixel.jpeg"
 : > "${R}/empty.sh"
-git -C "${R}" add pixel.gif empty.sh
+git -C "${R}" add pixel.gif pixel.png pixel.jpg pixel.jpeg empty.sh
 check
-rc "a tree of clean files, an empty file, documents in their places, a LICENSE full of # lines and a binary file passes" 0
-line "the summary counts the files checked, the exempt ones and the binary ones" "check-tree: no violations (files checked: 10, exempt: 1, binary: 1)"
+rc "a tree of clean files, an empty file, documents in their places, a LICENSE full of # lines and a binary file under each of the four image endings passes" 0
+line "the summary counts the files checked, the exempt ones and the binary ones" "check-tree: no violations (files checked: 10, exempt: 1, binary: 4)"
 lines "the summary is the only output" 1
 
 echo "2. comment lines that start with #"
-for path in tool.sh Dockerfile sub/dir/Dockerfile ci.yml conf.yaml .gitignore sub/.gitignore .gitattributes .dockerignore .editorconfig; do
+for path in tool.sh Dockerfile sub/dir/Dockerfile ci.yml conf.yaml .gitignore sub/.gitignore .gitattributes .dockerignore; do
     only "${path}" '*.tmp' '# note'
     rc "${path}: a comment line fails" 1
     line "${path}: the output names path:line" "${path}:2: comment line"
 done
-only tool.sh '#!/bin/bash' '#!/bin/bash' '    # after spaces' $'\t# after a tab' 'echo hello # text' 'hash="#"' '#' 8 9 '#!/bin/bash'
+only tool.sh '#!/bin/bash' '#!/bin/bash' '    # after spaces' $'\t# after a tab' 'echo hello # text' 'hash="#"' '#' 8 9 '#!/bin/bash' $'\f# after a form feed'
 line "#! on line 2 fails" "tool.sh:2: comment line"
 line "a comment indented with spaces fails" "tool.sh:3: comment line"
 line "a comment indented with a tab fails" "tool.sh:4: comment line"
 line "a line that is only # fails" "tool.sh:7: comment line"
 line "#! on line 10 fails, although 10 starts with 1" "tool.sh:10: comment line"
-lines "the shebang on line 1 and code followed by # text are not reported" 5
+line "a comment after a form feed fails: every ASCII white-space character before # counts" "tool.sh:11: comment line"
+lines "the shebang on line 1 and code followed by # text are not reported" 6
 only tool.sh '#!/bin/bash' 'echo hello'
 rc "a shebang on line 1 passes" 0
 only tool.sh 'echo hello # text' 'hash="#"'
 rc "code followed by # text passes: only whole lines count, nothing is parsed" 0
 only tool.sh ' #!/bin/bash'
 line "line 1 with a blank before #! does not start with #! and fails" "tool.sh:1: comment line"
+only tool.sh '# !/bin/bash'
+line "line 1 with a blank between # and ! fails too" "tool.sh:1: comment line"
+only .gitignore '#!/bin/bash' '*.tmp'
+line "#! on line 1 is a shebang in a shell script only: in any other file it is a comment line" ".gitignore:1: comment line"
 only README.md '# Title' '    # indented'
 rc "a Markdown heading is not a comment line" 0
 new
@@ -102,13 +63,14 @@ run env LC_ALL=C.UTF-8 bash "${subject}"
 rc "only ASCII blanks count as blanks before #, in every locale" 0
 
 echo "3. comment lines in JSON"
-only a.json '{' '// note' '  /* note */' '  "url": "https://example.com/a"' $'\t// after a tab' '//' '/*' '}'
+only a.json '{' '// note' '  /* note */' '  "url": "https://example.com/a"' $'\t// after a tab' '//' '/*' $'\f// after a form feed' '}'
 line "a // line fails" "a.json:2: comment line"
 line "an indented /* line fails" "a.json:3: comment line"
 line "a // line indented with a tab fails" "a.json:5: comment line"
 line "a line that is only // fails" "a.json:6: comment line"
 line "a line that is only /* fails" "a.json:7: comment line"
-lines "the other lines are not reported" 5
+line "a // line after a form feed fails" "a.json:8: comment line"
+lines "the other lines are not reported" 6
 only a.json '{' '  "url": "https://example.com/a",' '  "glob": "src/*.c",' '  "list": [' '    "//cdn.example.com/b"' '  ]' '}'
 rc "a URL inside a string passes" 0
 
@@ -150,6 +112,8 @@ put Makefile 'all:'
 put sub/LICENSE 'Terms.'
 put LICENSE.txt 'Terms.'
 put photo.png 'Text.'
+put Dockerfile.dev 'FROM scratch'
+put .editorconfig 'root = true'
 : > "${R}/.gitkeep"
 printf '%%PDF-1.7\n\0\n' > "${R}/design.pdf"
 printf 'Text.\n\0\n' > "${R}/hidden.txt"
@@ -164,8 +128,10 @@ line "a NUL byte does not hide a text file of a kind without a rule" "hidden.txt
 line "only the LICENSE at the top is exempt" "sub/LICENSE: ${no_rule}"
 line "a name that only starts with LICENSE is not exempt" "LICENSE.txt: ${no_rule}"
 line "a text file is text although it is called .png" "photo.png: ${no_rule}"
+line "a name that only starts with Dockerfile has no rule" "Dockerfile.dev: ${no_rule}"
+line ".editorconfig has no rule: a comment line there can start with ; as well as with #" ".editorconfig: ${no_rule}"
 line "an empty file needs a rule too" ".gitkeep: ${no_rule}"
-lines "each is reported once" 9
+lines "each is reported once" 11
 new
 mkdir "${R}/docs"
 for path in blob.sh blob.yml blob.json Dockerfile .gitignore README.md docs/notes.md pixel.gif; do
@@ -212,42 +178,53 @@ line "the limit holds for a kind of file without a rule too" "big.txt: 401 lines
 
 echo "7. the vendored install script"
 new
-mkdir -p "${R}/${vendored%/*}" "${R}/other"
+second=unity-6000/6000.0.23f1/.devcontainer/install.sh
+deeper=${vendored%/*}/deeper/.devcontainer/install.sh
+mkdir -p "${R}/${second%/*}" "${R}/x/${vendored%/*}" "${R}/${deeper%/*}"
 cp "${pristine}" "${R}/${vendored}"
-git -C "${R}" add -- "${vendored}"
+cp "${pristine}" "${R}/${second}"
+git -C "${R}" add -- "${vendored}" "${second}"
+put "${vendored%/*}/unity-install.sh" '#!/bin/bash' 'echo install'
 check
-rc "the real script at its own path passes" 0
-line "and is counted as exempt" "check-tree: no violations (files checked: 0, exempt: 1, binary: 0)"
-cp "${pristine}" "${R}/other/install.sh"
-git -C "${R}" add other/install.sh
+rc "the real script passes in its own folder and in the folder of a second Unity version" 0
+line "each copy is counted as exempt, and another script beside one is checked like any file" "check-tree: no violations (files checked: 1, exempt: 2, binary: 0)"
+cp "${pristine}" "${R}/x/${vendored}"
+cp "${pristine}" "${R}/${deeper}"
+git -C "${R}" add -- "x/${vendored}" "${deeper}"
 check
-line "the same script at another path fails for its comment lines" "other/install.sh:2: comment line"
+line "the same script below another folder fails for its comment lines: the path has to start with the version folder" "x/${vendored}:2: comment line"
+line "and so does one in a folder further down: the path has to be the version folder, .devcontainer and the file" "${deeper}:2: comment line"
 has "and for its length" " lines, the limit is 400"
-hasnt "while nothing is reported for the one at its own path" "${vendored}"
-git -C "${R}" rm -q --cached other/install.sh
-{ printf 'X'; tail -c +2 "${pristine}"; } > "${R}/${vendored}"
+yes_ "while nothing is reported for the two in their version folders" '! grep -q -v -e "^x/" -e "/deeper/" <<< "${OUT}"'
+git -C "${R}" rm -q --cached "x/${vendored}" "${deeper}"
+{ printf 'X'; tail -c +2 "${pristine}"; } > "${R}/${second}"
 check
 rc "with one byte changed it fails" 1
-line "the violation says that it is exempt only while unchanged" "${vendored}: differs from the vendored copy and is exempt only while unchanged (its SHA-256 is pinned in .github/scripts/check-tree.sh)"
+line "the violation says that it is exempt only while unchanged" "${second}: differs from the vendored copy and is exempt only while unchanged (its SHA-256 is pinned in .github/scripts/check-tree.sh)"
 lines "a changed copy is one violation, not one per comment line" 1
 
 echo "8. allowed comment lines"
-entry='allowed_comments=("tool.sh:# kept: on purpose")'
+entry='"tool.sh:# kept: # on purpose"'
 allowing=${work}/allowing.sh
-sed "s|^allowed_comments=()\$|${entry}|" "${subject}" > "${allowing}"
-yes_ "a copy of the script allows one comment line of tool.sh" 'grep -q -x -F -e "${entry}" "${allowing}"'
-only tool.sh '#!/bin/bash' '# kept: on purpose' 'echo hello'
+sed "s|^allowed_comments=(|&${entry} |" "${subject}" > "${allowing}"
+yes_ "a copy of the script allows one more comment line, of tool.sh, whatever the list holds already" 'grep -q -F -e "allowed_comments=(${entry} " "${allowing}"'
+only tool.sh '#!/bin/bash' '# kept: # on purpose' 'echo hello'
 rc "the script itself reports that line" 1
 run bash "${allowing}"
-rc "the copy passes it" 0
-put tool.sh '#!/bin/bash' '# kept: on purpose' '# another' '  # kept: on purpose' '# kept: on purpose, almost'
-put other.sh '# kept: on purpose'
+rc "the copy passes it, although the line contains a colon and a second #" 0
+put tool.sh '#!/bin/bash' '# kept: # on purpose' '# on purpose' '  # kept: # on purpose' '# kept: # on purpose, almost'
+put other.sh '# kept: # on purpose'
+put sub/tool.sh '# kept: # on purpose'
 run bash "${allowing}"
-line "another comment line in the same file still fails" "tool.sh:3: comment line"
+line "a comment line that is only the end of the allowed text still fails" "tool.sh:3: comment line"
 line "the allowed text after blanks fails: the whole line must match" "tool.sh:4: comment line"
 line "the allowed text followed by more fails" "tool.sh:5: comment line"
 line "the allowed text in another file fails" "other.sh:1: comment line"
-lines "the allowed line itself is not reported" 4
+line "the allowed text in a file of the same name in another folder fails: the whole path must match" "sub/tool.sh:1: comment line"
+lines "the allowed line itself is not reported" 5
+sed "s|^allowed_comments=(|&\"other.sh:# kept: # on purpose\" |" "${allowing}" > "${work}/allowing-two.sh"
+run bash "${work}/allowing-two.sh"
+lines "a copy with a second entry passes the line of other.sh too and still passes the line of tool.sh: every entry of the list counts" 4
 
 echo "9. governing files"
 new
@@ -292,6 +269,8 @@ check --output=leak
 rc "a base ref that looks like an option is refused" 1
 yes_ "and git did not take it for an option" '[ -z "$(git -C "${R}" status --porcelain)" ]'
 put .claude/CLAUDE.md 'Rules.'
+put .mcp.json '{}'
+put sub/.mcp.json '{}'
 put '.github/100% done.yml' '# note'
 git -C "${R}" mv .github/workflows/old.yml .github/workflows/new.yml
 commit more
@@ -301,7 +280,10 @@ line "it is reported as well as the list" ".github/100% done.yml:1: comment line
 line "a file under .claude is listed" "  .claude/CLAUDE.md"
 line "a moved file is listed under its new name" "  .github/workflows/new.yml"
 line "and under its old name" "  .github/workflows/old.yml"
-line "the notice separates paths with commas and writes % as %25" "::notice title=Governing files changed::.claude/CLAUDE.md, .github/100%25 done.yml, .github/workflows/ci.yml, .github/workflows/new.yml, .github/workflows/old.yml"
+line "the notice separates paths with commas and writes % as %25" "::notice title=Governing files changed::.claude/CLAUDE.md, .github/100%25 done.yml, .github/workflows/ci.yml, .github/workflows/new.yml, .github/workflows/old.yml, .mcp.json"
+line ".mcp.json at the top, which adds tools to Claude sessions, is listed" "  .mcp.json"
+hasnt "and one in a folder below is not: neither the list nor the notice names it" "sub/.mcp.json"
+yes_ "the workflow names the base branch as refs/remotes/origin/<branch>, which a tag or a local branch of the same name cannot shadow" 'grep -q -F -e "check-tree.sh \${BASE_REF:+\"refs/remotes/origin/\${BASE_REF}\"}" "${here}/../workflows/checks.yml"'
 
 echo "10. several violations and unusual paths"
 new
@@ -334,10 +316,8 @@ put sub/README.md 'Sub.'
 put gone.txt 'Text.'
 rm "${R}/gone.txt"
 printf 'Text.\n' > "${R}/untracked.txt"
-ln -s sub "${R}/link"
-git -C "${R}" add link
 check
-line "a tracked path that no longer exists, a tracked link to a directory and an untracked file are skipped" "check-tree: no violations (files checked: 2, exempt: 0, binary: 0)"
+line "a tracked path that no longer exists and an untracked file are skipped" "check-tree: no violations (files checked: 2, exempt: 0, binary: 0)"
 check ''
 rc "an empty base ref is no base ref, also before the first commit" 0
 printf '# added after git add\n' >> "${R}/tool.sh"
@@ -366,15 +346,40 @@ run env TMPDIR="${work}/missing" bash "${subject}"
 rc "without a place for its list of tracked files the check fails" 1
 has "and says so" "cannot create a temporary file"
 yes_ "no run of the check has left a file behind in TMPDIR" '[ -z "$(ls -A "${TMPDIR}")" ]'
+new
+mkdir -p "${R}/module" "${R}/${vendored%/*}"
+printf '# note\n' > "${R}/untracked.sh"
+ln -s untracked.sh "${R}/to-file.sh"
+ln -s 'a note kept in the target of a link' "${R}/dangling"
+ln -s untracked.sh "${R}/LICENSE"
+ln -s "${pristine}" "${R}/${vendored}"
+git -C "${R}" add to-file.sh dangling LICENSE "${vendored}"
+git -C "${R}" update-index --add --cacheinfo "160000,$(git -C "${R}" hash-object -t tree /dev/null),module"
+check
+rc "tracked symbolic links and a submodule fail" 1
+for path in to-file.sh dangling LICENSE "${vendored}" module; do
+    line "${path}: neither a link, whatever its name and whatever it points to, nor a submodule passes" "${path}: ${not_regular}"
+done
+lines "each is reported once: the file behind a link is not read, so its comment line is not reported, and a link at the path of an exempt file is not exempt" 5
 
 echo "12. the check checks itself"
 new
 mkdir -p "${R}/.github/scripts" "${R}/.github/tests"
 cp "${subject}" "${R}/.github/scripts/check-tree.sh"
-cp "${self}" "${here}/lib.sh" "${R}/.github/tests/"
+cp "${self}" "${here}/lib.sh" "${here}/check-tree-lib.sh" "${R}/.github/tests/"
 git -C "${R}" add .github
 check
-rc "the script, this test and lib.sh pass" 0
-line "all three were checked" "check-tree: no violations (files checked: 3, exempt: 0, binary: 0)"
+rc "the script, this test and the two files it reads in pass" 0
+line "all four were checked" "check-tree: no violations (files checked: 4, exempt: 0, binary: 0)"
+
+echo "13. the workflows"
+flows=${here}/../workflows
+OUT=$(cd "${here}" && for name in *.sh; do grep -q -E "^ +run: .*bash \.github/tests/${name//./\\.}\$" "${flows}/checks.yml" || printf '%s ' "${name}"; done 2>&1)
+yes_ "a step of checks.yml runs every .sh file directly in .github/tests except the two that the tests read in, so a new test file needs a step there" '[ "${OUT}" = "check-tree-lib.sh lib.sh " ]'
+jobs=$(sed -n '/^jobs:$/,$ s/^  \([^ :]*\):.*$/\1/p' "${flows}/checks.yml" | grep -v -x checks | paste -s -d ' ')
+yes_ "the job checks waits for every other job of checks.yml, listed on one line as needs: [a, b] in the order of the file: its result stands for all of them, so that a branch rule can require the one name" 'grep -q -x -F -e "    needs: [${jobs// /, }]" "${flows}/checks.yml"'
+base=$(sed -n 's/^FROM //p' "${here}/../../${vendored%/*}/Dockerfile" | tail -n 1)
+yes_ "the license helper is tested in the image that the last FROM line of the Dockerfile names, so with the Ubuntu, the bash and the coreutils of a user's container" 'grep -q -F -e " ${base} bash .github/tests/unity-license.sh" "${flows}/checks.yml"'
+yes_ "checks and build run with if: always(): GitHub counts a skipped job as passed even where a branch rule requires it, so each has to run and fail when a job it waits for did not succeed" 'grep -A2 -x -e "  checks:" "${flows}/checks.yml" | grep -q -x -F -e "    if: always()" && grep -A2 -x -e "  build:" "${flows}/devcontainer-build-and-push-release.yml" | grep -q -x -F -e "    if: always()"'
 
 finish

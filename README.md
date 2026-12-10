@@ -97,4 +97,4 @@ I share a repo with multiple developers. What does this mean for my Unity Licens
 
 Contributions are welcome and greatly appreciated. To contribute, please submit a pull request with your changes for review. For areas requiring immediate attention, refer to our [issues page](https://github.com/gblikas/unity-desktop-lite/issues).
 
-Every pull request runs the tests in `.github/tests` and `bash .github/scripts/check-tree.sh`, and rebuilds the image when its folder changed. The check-tree script allows no comment lines in the project's own files, no documents other than README files, and no file over 400 lines. Explain your change in the pull request description instead.
+Every pull request runs the tests in `.github/tests` and `bash .github/scripts/check-tree.sh`, and rebuilds the image when its folder changed. The check-tree script allows no comment lines in the project's own scripts, Dockerfiles, YAML, JSON, `.gitignore`, `.gitattributes` and `.dockerignore` files, none of its own files over 400 lines, and no Markdown files other than README files, `.claude/CLAUDE.md` and the issue templates. Explain your change in the pull request description instead.

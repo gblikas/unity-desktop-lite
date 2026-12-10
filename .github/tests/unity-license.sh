@@ -7,6 +7,11 @@ if [ ! -f "$SCRIPT" ]; then
     echo "usage: $0 [<path to unity-license.sh>]; not a file: $subject" >&2
     exit 2
 fi
+if [ "${EUID}" -eq 0 ]; then
+    printf -v again ' %q' "$0" "$@"
+    echo "$0: refusing to run as root: this test runs unity-license.sh, and a faulty copy of it that runs as root can move or delete system files. Run it as another user, for example: runuser -u nobody -- bash${again}" >&2
+    exit 2
+fi
 T="$(mktemp -d)" || exit 2
 trap 'rm -rf "$T"' EXIT
 
@@ -264,14 +269,14 @@ done
 has "prints usage" "usage: unity-license"
 calls "Unity never started" 0
 ul "${CREDS[@]}" SUDO_USER=vscode PATH="$T/stubid:$PATH" -- activate
-rc "refuses to run under sudo" 2
+rc "refuses to run under sudo, where the license files would become root's" 2
 has "says how to run it" "without sudo"
 calls "Unity not started" 0
 
 echo "11. how Unity is started"
 newhome
 ul "${CREDS[@]}" UNITY_SERIAL=SC-1 PATH="$T/stubtimeout:$PATH" -- activate
-yes_ "Unity is started through timeout with a limit of 600 seconds, so that a hung activation cannot block the start of a codespace" 'grep -A1 -F -x -- "  <600>" "$H/argv.log" 2> /dev/null | grep -q -F -x -- "  <$T/unity/Editor/Unity>"'
+yes_ "Unity is started as timeout 600 Unity, with no option before the limit: timeout then sends SIGTERM after 600 seconds, so a hung activation that ends on SIGTERM does not keep the post-start command of the container running for ever" '[ "$(sed -n 2p "$H/argv.log" 2> /dev/null)" = "  <600>" ] && [ "$(sed -n 3p "$H/argv.log")" = "  <$T/unity/Editor/Unity>" ]'
 argv_has "in batch mode" "-batchmode"
 argv_has "without graphics" "-nographics"
 argv_has "and told to quit" "-quit"
@@ -302,8 +307,21 @@ yes_ "the named-user license that was not returned is kept: 'Failed to return en
 
 echo "14. a named-user license under XDG_CONFIG_HOME"
 newhome
-ul "${CREDS[@]}" FAKE_MODE=named XDG_DATA_HOME="$H/xdg-data" XDG_CONFIG_HOME="$H/xdg-config" XDG_CACHE_HOME="$H/xdg-cache" -- activate
+XDG=(XDG_DATA_HOME="$H/xdg-data" XDG_CONFIG_HOME="$H/xdg-config" XDG_CACHE_HOME="$H/xdg-cache")
+XDGXML="$H/xdg-config/unity3d/Unity/licenses/UnityEntitlementLicense.xml"
+ul "${CREDS[@]}" FAKE_MODE=named "${XDG[@]}" -- activate
 has "a named-user activation is found in XDG_CONFIG_HOME" "Unity license activated"
 yes_ "and nothing is created under the default paths" '[ ! -e "$H/.local/share/unity3d" ] && [ ! -e "$H/.config/unity3d" ] && [ ! -e "$H/.cache/unity-license" ]'
+echo "old named-user license" > "$XDGXML"
+ul "${CREDS[@]}" FAKE_MODE=fail "${XDG[@]}" -- activate --force
+has "a failed forced activation puts the previous license file back" "previous license files were put back"
+yes_ "into XDG_CONFIG_HOME, unchanged" '[ "$(cat "$XDGXML")" = "old named-user license" ]'
+ul "${CREDS[@]}" FAKE_MODE=named "${XDG[@]}" -- return
+rc "a return of the named-user license exits 0 there" 0
+yes_ "and removes the license file from XDG_CONFIG_HOME" '[ ! -e "$XDGXML" ]'
+ul "${CREDS[@]}" UNITY_SERIAL=SC-1 "${XDG[@]}" -- activate
+ul "${CREDS[@]}" UNITY_SERIAL=SC-1 FAKE_MODE=named-nogrant "${XDG[@]}" -- activate --force
+has "a forced activation that leaves a useless new file fails there too" "activation failed; see"
+yes_ "and that file is removed from XDG_CONFIG_HOME" '[ ! -e "$XDGXML" ]'
 
 finish

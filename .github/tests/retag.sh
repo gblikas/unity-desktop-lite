@@ -1,5 +1,5 @@
 #!/bin/bash
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 . "${here}/lib.sh"
 subject="${1:-${here}/../scripts/retag.sh}"
 REGISTRY="${REGISTRY:-localhost:5000}"
@@ -15,7 +15,7 @@ printf 'FROM scratch\nCOPY marker /marker\n' > "${T}/image/Dockerfile"
 
 registry_answers() {
     local deadline=$((SECONDS + 30))
-    until OUT="$(curl -fsS -o /dev/null --max-time 5 "http://${REGISTRY}/v2/" 2>&1)"; do
+    until OUT="$(curl -fsS -o /dev/null --noproxy 'localhost,127.0.0.1,::1' --max-time 5 "http://${REGISTRY}/v2/" 2>&1)"; do
         RC=$?
         [ "${SECONDS}" -lt "${deadline}" ] || return 1
         sleep 1
@@ -113,7 +113,7 @@ filled() {
 if registry_answers; then
     ok "the registry answers on /v2/"
 else
-    bad "the registry answers on /v2/ (http://${REGISTRY}/v2/ did not return 200 within 30 seconds; start a registry with 'docker run -d -p 5000:5000 registry:2' or set REGISTRY to one that is running)"
+    bad "the registry answers on /v2/ (http://${REGISTRY}/v2/ did not return 200 within 30 seconds; start a throwaway registry with 'docker run -d --rm -p 127.0.0.1:5000:5000 registry:2' or set REGISTRY to one that is running; every run of this test leaves a small repository retag-test-* there)"
     finish
     exit 1
 fi
@@ -163,6 +163,11 @@ is "2023-12 is still the old image" 2023-12 "${OLD}"
 run "${NEW}" 2023-12
 rc "moving a rollback point to an image named by digest is refused" 1
 is "2023-12 is still the old image after that" 2023-12 "${OLD}"
+run 2023-12 Latest
+rc "a tag named Latest can be created like any other new tag" 0
+run latest Latest
+rc "moving a tag named Latest is refused: only latest itself, in lower case, may be moved" 1
+is "Latest is still the old image" Latest "${OLD}"
 
 echo "6. new rollback point for the new image"
 run latest 2026-11
