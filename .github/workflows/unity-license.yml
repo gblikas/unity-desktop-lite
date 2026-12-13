@@ -1,0 +1,24 @@
+name: Unity license
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  unity-license:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Test the license helper in the Editor's base image
+        run: |
+          docker run --rm --network none --user vscode \
+            --volume "$PWD:/repo:ro" --workdir /repo \
+            mcr.microsoft.com/devcontainers/base:3-jammy \
+            bash .github/tests/unity-license.sh
