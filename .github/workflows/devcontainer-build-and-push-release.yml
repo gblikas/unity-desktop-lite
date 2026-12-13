@@ -35,7 +35,9 @@ jobs:
     strategy:
       matrix:
         directory: ['unity-2022/2022.3.11f1']
-        
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}/${{ matrix.directory }}
+
     steps:
       - name: checkout
         id: checkout
@@ -53,7 +55,6 @@ jobs:
         id: retag
         if: github.event_name == 'workflow_dispatch' && (inputs.retag_from != '' || inputs.retag_to != '')
         env:
-          IMAGE: ghcr.io/${{ github.repository }}/${{ matrix.directory }}
           RETAG_FROM: ${{ inputs.retag_from }}
           RETAG_TO: ${{ inputs.retag_to }}
         run: |
@@ -121,7 +122,12 @@ jobs:
         if: steps.check_diff_changes.outputs.changed == 'true'
         with:
           subfolder: ${{ steps.check_diff_changes.outputs.subfolder }}
-          imageName: ghcr.io/${{ github.repository }}/${{ steps.check_diff_changes.outputs.subfolder }}
-          cacheFrom: ghcr.io/${{ github.repository }}/${{ steps.check_diff_changes.outputs.subfolder }}
-          refFilterForPush: "refs/heads/main"
-          push: filter
+          imageName: ${{ env.IMAGE }}
+          imageTag: sha-${{ github.sha }},latest
+          cacheFrom: ${{ env.IMAGE }}
+          push: never
+      - name: Publish the commit tag before updating latest
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.prebuild_unity.outcome == 'success'
+        run: |
+          docker push "$IMAGE:sha-$GITHUB_SHA"
+          docker push "$IMAGE:latest"
