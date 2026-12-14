@@ -15,8 +15,8 @@ This tool facilitates a devcontainer/[codespace](https://github.com/features/cod
 > - Deleting a codespace does not return its Unity license activation. Run `unity-license return` first, or remove old activations at [id.unity.com](https://id.unity.com) (My Account > My Seats).
 > - Codespaces has no GPU, so the Editor renders in software. Unity does not officially support running the Editor in a container.
 
-1. Copy the [`.devcontainer`](./.devcontainer) and [`unity-2022`](./unity-2022) folders to the root of your Unity project. Keep the [license](./LICENSE) and copyright notices. If you already have a dev container, merge the settings and include `.devcontainer/local-features`.
-2. In [`.devcontainer/devcontainer.json`](./.devcontainer/devcontainer.json), replace the `image` line with the following. Leave `features` and the other settings in place.
+1. Copy the [`unity-2022`](./unity-2022) folder to the root of your Unity project. If you don't already have a dev container, copy [`.devcontainer`](./.devcontainer) alongside it. Keep the [license](./LICENSE) and copyright notices.
+2. In your copy of [`.devcontainer/devcontainer.json`](./.devcontainer/devcontainer.json) from this repo, replace the `image` line with the following. Leave `features` and the other settings in place.
 
    ```jsonc
    "build": {
@@ -26,9 +26,11 @@ This tool facilitates a devcontainer/[codespace](https://github.com/features/cod
    "overrideCommand": false,
    ```
 
+   If you already have a dev container, merge the settings and [local features](./.devcontainer/local-features) into yours. If you're using your own Dockerfile, keep your existing `build` section. Add the desktop and Unity setup from [our Dockerfile](./unity-2022/2022.3.11f1/.devcontainer/Dockerfile) to yours and include the scripts it copies in your build context.
+
    The [installer](./unity-2022/2022.3.11f1/.devcontainer/unity-install.sh) downloads the Editor directly from Unity and answers `yes` to the installation prompts. Please review [Unity's terms](https://unity.com/legal/editor-terms-of-service/software) before building. Keep your image private.
 
-3. If you're using Codespaces, commit and push both folders to your repo. Configure the following [user-level Codespaces secrets](https://github.com/settings/codespaces) and give them access to your repo.
+3. If you're using Codespaces, commit and push your changes to your repo. Configure the following [user-level Codespaces secrets](https://github.com/settings/codespaces) and give them access to your repo.
    - `UNITY_USERNAME` (your Unity ID email address)
    - `UNITY_PASSWORD`
    - `UNITY_SERIAL` (leave unset for named-user seats)
