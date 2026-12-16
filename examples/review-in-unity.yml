@@ -21,7 +21,7 @@ jobs:
   review:
     uses: gblikas/unity-desktop-lite/.github/workflows/review-in-unity.yml@v1
     with:
-      pull_number: ${{ inputs.pull_number || 0 }}
+      pull_number: ${{ fromJSON(inputs.pull_number || '0') }}
       update_description: ${{ inputs.update_description || false }}
       placement: placeholder # placeholder, prepend or append
       show_attribution: false
