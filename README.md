@@ -83,6 +83,10 @@ To add a **Review in Unity** link to the description, copy [review-in-unity.yml]
 
 The link lets you [create or resume a codespace](https://docs.github.com/en/codespaces/setting-up-your-project-for-codespaces/setting-up-your-repository/facilitating-quick-creation-and-resumption-of-codespaces) for the branch. If you resume one, check that you're on the latest commit before reviewing.
 
+Once the workflow is on your default branch, choose **Actions → Review in Unity → Run workflow** and enter an open pull request number. Leave **Update the description** unchecked to preview the link in the run summary.
+
+The workflow skips the edit if it detects a change to the description. To retry, run it with **Update the description** checked after the author finishes editing. GitHub can still accept another edit between the final check and the update.
+
 ## Troubleshooting & FAQ
 
 Unity license activation fails; not enough licenses. 
