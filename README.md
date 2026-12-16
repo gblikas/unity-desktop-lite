@@ -72,6 +72,17 @@ read -rs UNITY_PASSWORD && export UNITY_PASSWORD   # type the password; it is no
 unity-license activate
 ```
 
+### Review a pull request in Codespaces
+
+On a trusted pull request, choose **Code → Codespaces** to create a codespace for the branch. Follow the [steps above](#usage) to open the desktop and launch Unity.
+
+To add a **Review in Unity** link to the description, copy [review-in-unity.yml](./examples/review-in-unity.yml) to `.github/workflows/` in your Unity project. The workflow uses the built-in `GITHUB_TOKEN` to edit new pull requests from the same repo.
+
+- Put `<!-- unity-review -->` on its own line in your pull request template where you want the link. By default the workflow leaves the description alone unless it finds exactly one marker.
+- To add the link without a marker, set `PLACEMENT` in the workflow to `prepend` or `append`.
+
+The link lets you [create or resume a codespace](https://docs.github.com/en/codespaces/setting-up-your-project-for-codespaces/setting-up-your-repository/facilitating-quick-creation-and-resumption-of-codespaces) for the branch. If you resume one, check that you're on the latest commit before reviewing.
+
 ## Troubleshooting & FAQ
 
 Unity license activation fails; not enough licenses. 

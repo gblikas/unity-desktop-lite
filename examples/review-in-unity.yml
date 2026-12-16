@@ -1,0 +1,50 @@
+name: Review in Unity
+
+on:
+  pull_request:
+    types: [opened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  link:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PLACEMENT: placeholder # placeholder, prepend or append
+        with:
+          script: |
+            // Read the current description in case the author edited it after opening the PR.
+            const pull = { ...context.repo, pull_number: context.issue.number }
+            const { data: pr } = await github.rest.pulls.get(pull)
+            if (pr.state !== 'open' || pr.head.repo?.id !== context.payload.repository.id) return
+
+            // Keep path separators and escape punctuation that could close a Markdown link.
+            const branch = pr.head.ref.split('/').map(encodeURIComponent).join('/')
+              .replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase())
+            const url = `https://codespaces.new/${pull.owner}/${pull.repo}/tree/${branch}?quickstart=1`
+            const body = pr.body ?? ''
+            if (body.includes(url)) return
+
+            const link = `**[Review in Unity](${url})** · Open in GitHub Codespaces`
+            const gap = body.includes('\r\n') ? '\r\n\r\n' : '\n\n'
+            let updated
+            switch (process.env.PLACEMENT) {
+              case 'placeholder':
+                const marker = /^<!-- unity-review -->$/gm
+                if (body.match(marker)?.length !== 1) return
+                updated = body.replace(marker, link)
+                break
+              case 'prepend':
+                updated = body ? link + gap + body : link
+                break
+              case 'append':
+                updated = body ? body + gap + link : link
+                break
+              default:
+                throw new Error('Set PLACEMENT to placeholder, prepend or append.')
+            }
+            await github.rest.pulls.update({ ...pull, body: updated })
