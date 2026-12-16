@@ -30,6 +30,7 @@ jobs:
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           PLACEMENT: placeholder # placeholder, prepend or append
+          SHOW_ATTRIBUTION: 'false'
         with:
           script: |
             const manual = context.eventName === 'workflow_dispatch'
@@ -46,16 +47,22 @@ jobs:
             const branch = pr.head.ref.split('/').map(encodeURIComponent).join('/')
               .replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase())
             const url = `https://codespaces.new/${pull.owner}/${pull.repo}/tree/${branch}?quickstart=1`
-            const link = `**[Review in Unity](${url})** · Open in GitHub Codespaces`
+            const body = pr.body ?? ''
+            const gap = body.includes('\r\n') ? '\r\n\r\n' : '\n\n'
+            const badge = 'https://img.shields.io/badge/Review_in_Unity-0969DA?style=for-the-badge&logo=unity&logoColor=white&labelColor=24292F'
+            let link = `[![Review in Unity via GitHub Codespaces](${badge})](${url} "Open in GitHub Codespaces")`
+            if (process.env.SHOW_ATTRIBUTION === 'true') {
+              const project = 'https://github.com/gblikas/unity-desktop-lite'
+              link += gap + `[Unity Desktop Lite](${project}) powers this review&emsp;·&emsp;[Add it to your repo →](${project}#review-a-pull-request-in-codespaces)`
+            }
+
             if (manual && inputs.update_description !== 'true') {
               await core.summary.addRaw(link).write()
               return
             }
 
-            const body = pr.body ?? ''
             if (body.includes(url)) return
 
-            const gap = body.includes('\r\n') ? '\r\n\r\n' : '\n\n'
             let updated
             switch (process.env.PLACEMENT) {
               case 'placeholder':
