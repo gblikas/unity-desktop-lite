@@ -10,72 +10,18 @@ on:
         type: number
         required: true
       update_description:
-        description: Update the description (leave unchecked to preview the link)
+        description: Update the description (leave unchecked to preview the badge)
         type: boolean
         default: false
-
-concurrency:
-  group: review-in-unity-${{ github.event.pull_request.number || inputs.pull_number }}
 
 permissions:
   pull-requests: write
 
 jobs:
-  link:
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          PLACEMENT: placeholder # placeholder, prepend or append
-        with:
-          script: |
-            const manual = context.eventName === 'workflow_dispatch'
-            const inputs = context.payload.inputs
-            const number = manual ? Number(inputs.pull_number) : context.issue.number
-            if (!Number.isSafeInteger(number) || number < 1) throw new Error('Enter a valid pull request number.')
-            const pull = { ...context.repo, pull_number: number }
-            const { data: pr } = await github.rest.pulls.get(pull)
-            const eligible = p => p.state === 'open' && p.head.repo?.id === context.payload.repository.id &&
-              p.user?.login !== 'dependabot[bot]'
-            if (!eligible(pr)) return core.notice('Skipping closed, fork or Dependabot pull request.')
-
-            // Keep path separators and escape punctuation that could close a Markdown link.
-            const branch = pr.head.ref.split('/').map(encodeURIComponent).join('/')
-              .replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase())
-            const url = `https://codespaces.new/${pull.owner}/${pull.repo}/tree/${branch}?quickstart=1`
-            const link = `**[Review in Unity](${url})** · Open in GitHub Codespaces`
-            if (manual && inputs.update_description !== 'true') {
-              await core.summary.addRaw(link).write()
-              return
-            }
-
-            const body = pr.body ?? ''
-            if (body.includes(url)) return
-
-            const gap = body.includes('\r\n') ? '\r\n\r\n' : '\n\n'
-            let updated
-            switch (process.env.PLACEMENT) {
-              case 'placeholder':
-                const marker = /^<!-- unity-review -->$/gm
-                if (body.match(marker)?.length !== 1) return
-                updated = body.replace(marker, link)
-                break
-              case 'prepend':
-                updated = body ? link + gap + body : link
-                break
-              case 'append':
-                updated = body ? body + gap + link : link
-                break
-              default:
-                throw new Error('Set PLACEMENT to placeholder, prepend or append.')
-            }
-
-            // GitHub has no atomic body update. Skip if the PR changed while we prepared the link.
-            const { data: current } = await github.rest.pulls.get(pull)
-            if (!eligible(current) || current.head.ref !== pr.head.ref || current.body !== pr.body) {
-              return core.warning('Pull request changed. No edit made. Run the workflow manually to retry.')
-            }
-            await github.rest.pulls.update({ ...pull, body: updated })
+  review:
+    uses: gblikas/unity-desktop-lite/.github/workflows/review-in-unity.yml@v1
+    with:
+      pull_number: ${{ fromJSON(inputs.pull_number || '0') }}
+      update_description: ${{ inputs.update_description || false }}
+      placement: placeholder # placeholder, prepend or append
+      show_attribution: false
