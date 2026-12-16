@@ -78,7 +78,7 @@ On a trusted pull request, choose **Code → Codespaces** to create a codespace 
 
 To add a **Review in Unity** badge to the description, copy [review-in-unity.yml](./examples/review-in-unity.yml) to `.github/workflows/` in your Unity project. The workflow uses the built-in `GITHUB_TOKEN` to edit new pull requests from the same repo.
 
-- Put `<!-- unity-review -->` on its own line in your pull request template where you want the badge. By default the workflow leaves the description alone unless it finds exactly one marker.
+- Put `<!-- unity-review -->` on its own line in your pull request template where you want the badge. By default the workflow only adds a badge to new pull requests with exactly one marker.
 - To add the badge without a marker, set `PLACEMENT` in the workflow to `prepend` or `append`.
 - To show the project credit and **Add it to your repo →** link below the badge, set `SHOW_ATTRIBUTION` to `true`.
 
@@ -86,7 +86,7 @@ The badge lets you [create or resume a codespace](https://docs.github.com/en/cod
 
 Once the workflow is on your default branch, choose **Actions → Review in Unity → Run workflow** and enter an open pull request number. Leave **Update the description** unchecked to preview the badge in the run summary.
 
-The workflow skips the edit if it detects a change to the description. To retry, run it with **Update the description** checked after the author finishes editing. GitHub can still accept another edit between the final check and the update.
+Check **Update the description** to insert the badge or refresh an existing workflow link after changing the attribution setting. The workflow skips the edit if it detects a change to the description. To retry, run it again after the author finishes editing. GitHub can still accept another edit between the final check and the update.
 
 ## Troubleshooting & FAQ
 

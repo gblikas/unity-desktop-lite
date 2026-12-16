@@ -48,36 +48,39 @@ jobs:
               .replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase())
             const url = `https://codespaces.new/${pull.owner}/${pull.repo}/tree/${branch}?quickstart=1`
             const body = pr.body ?? ''
-            const gap = body.includes('\r\n') ? '\r\n\r\n' : '\n\n'
-            const badge = 'https://img.shields.io/badge/Review_in_Unity-0969DA?style=for-the-badge&logo=unity&logoColor=white&labelColor=24292F'
-            let link = `[![Review in Unity via GitHub Codespaces](${badge})](${url} "Open in GitHub Codespaces")`
-            if (process.env.SHOW_ATTRIBUTION === 'true') {
-              const project = 'https://github.com/gblikas/unity-desktop-lite'
-              link += gap + `[Unity Desktop Lite](${project}) powers this review&emsp;·&emsp;[Add it to your repo →](${project}#review-a-pull-request-in-codespaces)`
-            }
+            const newline = body.includes('\r\n') ? '\r\n' : '\n'
+            const gap = newline + newline
+            const image = 'https://img.shields.io/badge/Review_in_Unity-0969DA?style=for-the-badge&logo=unity&logoColor=white&labelColor=24292F'
+            const badge = `[![Review in Unity via GitHub Codespaces](${image})](${url} "Open in GitHub Codespaces")`
+            const project = 'https://github.com/gblikas/unity-desktop-lite'
+            const credit = `[Unity Desktop Lite](${project}) powers this review&emsp;·&emsp;[Add it to your repo →](${project}#review-a-pull-request-in-codespaces)`
+            const withCredit = badge + gap + credit
+            const link = process.env.SHOW_ATTRIBUTION === 'true' ? withCredit : badge
 
             if (manual && inputs.update_description !== 'true') {
               await core.summary.addRaw(link).write()
               return
             }
 
-            if (body.includes(url)) return
-
             let updated
-            switch (process.env.PLACEMENT) {
-              case 'placeholder':
-                const marker = /^<!-- unity-review -->$/gm
-                if (body.match(marker)?.length !== 1) return
-                updated = body.replace(marker, link)
-                break
-              case 'prepend':
-                updated = body ? link + gap + body : link
-                break
-              case 'append':
-                updated = body ? body + gap + link : link
-                break
-              default:
-                throw new Error('Set PLACEMENT to placeholder, prepend or append.')
+            if (body.includes(url)) {
+              // Only a manual update may refresh a single, unchanged workflow block.
+              if (!manual || body.indexOf(url) !== body.lastIndexOf(url)) return
+              const legacy = `**[Review in Unity](${url})** · Open in GitHub Codespaces`
+              const padded = newline + body + newline
+              const previous = [withCredit, badge, legacy].find(block => padded.includes(newline + block + newline))
+              if (!previous || previous === link) return
+              updated = body.replace(previous, link)
+            } else if (process.env.PLACEMENT === 'placeholder') {
+              const marker = /^<!-- unity-review -->$/gm
+              if (body.match(marker)?.length !== 1) return
+              updated = body.replace(marker, link)
+            } else if (process.env.PLACEMENT === 'prepend') {
+              updated = body ? link + gap + body : link
+            } else if (process.env.PLACEMENT === 'append') {
+              updated = body ? body + gap + link : link
+            } else {
+              throw new Error('Set PLACEMENT to placeholder, prepend or append.')
             }
 
             // GitHub has no atomic body update. Skip if the PR changed while we prepared the link.
